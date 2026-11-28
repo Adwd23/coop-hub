@@ -1343,6 +1343,9 @@
           } else if (q.action === 'mark_submitted') {
             target.status = 'تم التقديم بنجاح (قيد المزامنة)';
             target.category = 'submitted_or_review';
+          } else if (q.action === 'mark_interview_done') {
+            target.status = 'تحت المراجعة (تم إكمال التقييم - قيد المزامنة)';
+            target.category = 'submitted_or_review';
           } else if (q.action === 'upload_letter') {
             target.has_letter = true;
             target.expected_letter = q.target_filename || target.expected_letter;
@@ -1499,6 +1502,22 @@
           }));
         }
 
+        if (mode === 'interview' || r.category === 'interview') {
+          const intDoneBtn = el('button', { type: 'button', className: 'btn btn-success', textContent: '✅ أنهيت التقييم / المقابلة' });
+          intDoneBtn.addEventListener('click', async () => {
+            intDoneBtn.disabled = true;
+            try {
+              await enqueueMobileAction({ action: 'mark_interview_done', row: r.row, company: r.company });
+              showToast(`✅ تم تحديث حالة ${r.company} إلى تحت المراجعة`);
+            } catch (err) {
+              showToast(`❌ خطأ: ${err.message}`);
+            } finally {
+              intDoneBtn.disabled = false;
+            }
+          });
+          btns.appendChild(intDoneBtn);
+        }
+
         if (mode === 'letter' || r.category === 'needs_letter') {
           const copyNameBtn = el('button', { type: 'button', className: 'btn', textContent: '📋 نسخ اسم الجهة' });
           copyNameBtn.addEventListener('click', () => copyText(r.company, 'اسم الجهة'));
@@ -1641,6 +1660,7 @@
           exclude_company: '🚫 استبعاد',
           unexclude_company: '↩️ إلغاء استبعاد',
           mark_submitted: '✅ تم التقديم يدوياً',
+          mark_interview_done: '✅ إكمال التقييم / المقابلة',
           approve_general_letter: '✅ سماح بخطاب لمن يهمه الأمر',
           add_company: '➕ إضافة شركة'
         };
