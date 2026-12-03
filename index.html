@@ -516,8 +516,8 @@
       padding: 0.25rem;
       max-inline-size: 960px;
       display: grid;
-      grid-template-columns: repeat(5, minmax(0, 1fr));
-      gap: 0.2rem;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 0.15rem;
     }
 
     .nav-btn {
@@ -528,7 +528,7 @@
       background: transparent;
       color: var(--muted);
       font: inherit;
-      font-size: 0.74rem;
+      font-size: 0.68rem;
       font-weight: 700;
       cursor: pointer;
       display: flex;
@@ -536,7 +536,19 @@
       align-items: center;
       justify-content: center;
       gap: 0.15rem;
-      padding: 0.25rem;
+      padding: 0.2rem 0.1rem;
+    }
+
+    .outreach-msg {
+      white-space: pre-wrap;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 0.6rem 0.75rem;
+      font-size: 0.86rem;
+      line-height: 1.5;
+      margin-block: 0.5rem;
+      color: var(--text);
     }
 
     .nav-btn[aria-current="page"] {
@@ -867,7 +879,21 @@
       <div id="list-emails" class="cards-grid"></div>
     </section>
 
-    <!-- Tab 5: My Docs Vault -->
+    <!-- Tab 5: LinkedIn Outreach -->
+    <section id="view-outreach" class="view-panel" aria-labelledby="heading-outreach" hidden>
+      <h2 id="heading-outreach" class="section-title">💼 تواصل LinkedIn — مديرو الأقسام والتوظيف (<span id="count-outreach-shown">0</span>)</h2>
+      <p class="hint-text" style="margin-block-start: 0;">
+        انسخ الرسالة وافتح البروفايل للإرسال اليدوي بأمان، ثم اضغط تم الإرسال أو استبعاد إذا لم تناسبك.
+      </p>
+      <div class="filters-row" id="outreach-filters" role="group" aria-label="تصفية جهات التواصل">
+        <button type="button" class="pill-btn" data-outreach-filter="pending" aria-pressed="true">بانتظار الإرسال</button>
+        <button type="button" class="pill-btn" data-outreach-filter="sent" aria-pressed="false">تم الإرسال</button>
+        <button type="button" class="pill-btn" data-outreach-filter="excluded" aria-pressed="false">مستبعد</button>
+      </div>
+      <div id="list-outreach" class="cards-grid"></div>
+    </section>
+
+    <!-- Tab 6: My Docs Vault -->
     <section id="view-vault" class="view-panel" aria-labelledby="heading-vault" hidden>
       <h2 id="heading-vault" class="section-title">📁 خزنة ملفاتي الرسمية</h2>
       <p class="hint-text" style="margin-block-start: 0;">
@@ -883,6 +909,7 @@
       <li><button type="button" class="nav-btn" data-tab="add"><span class="nav-icon" aria-hidden="true">➕</span><span>إضافة/خطاب</span></button></li>
       <li><button type="button" class="nav-btn" data-tab="companies"><span class="nav-icon" aria-hidden="true">🏢</span><span>الشركات</span></button></li>
       <li><button type="button" class="nav-btn" data-tab="inbox"><span class="nav-icon" aria-hidden="true">📬</span><span>الإيميل</span></button></li>
+      <li><button type="button" class="nav-btn" data-tab="outreach"><span class="nav-icon" aria-hidden="true">💼</span><span>تواصل</span></button></li>
       <li><button type="button" class="nav-btn" data-tab="vault"><span class="nav-icon" aria-hidden="true">📁</span><span>ملفاتي</span></button></li>
     </ul>
   </nav>
@@ -992,8 +1019,10 @@
         queue: [],
         queueSha: null,
         effectiveRows: [],
+        effectiveOutreach: [],
         activeTab: 'actions',
         activeFilter: 'all',
+        activeOutreachFilter: 'pending',
         searchQuery: '',
         pendingCardUploadRow: null
       };
@@ -1355,6 +1384,19 @@
           }
         }
         appState.effectiveRows = baseRows;
+
+        const baseOutreach = (appState.rawState?.outreach || []).map((c) => ({ ...c, queued: false }));
+        const outreachMap = new Map(baseOutreach.map((c) => [String(c.id), c]));
+        for (const q of appState.queue) {
+          if (q.action === 'outreach_mark_sent' || q.action === 'outreach_exclude') {
+            const target = outreachMap.get(String(q.outreach_id));
+            if (target) {
+              target.status = q.action === 'outreach_mark_sent' ? 'sent' : 'excluded';
+              target.queued = true;
+            }
+          }
+        }
+        appState.effectiveOutreach = baseOutreach;
       }
 
       function classifyRoleType(roleText) {
@@ -1662,7 +1704,9 @@
           mark_submitted: '✅ تم التقديم يدوياً',
           mark_interview_done: '✅ إكمال التقييم / المقابلة',
           approve_general_letter: '✅ سماح بخطاب لمن يهمه الأمر',
-          add_company: '➕ إضافة شركة'
+          add_company: '➕ إضافة شركة',
+          outreach_mark_sent: '✅ تم إرسال رسالة LinkedIn',
+          outreach_exclude: '🚫 استبعاد جهة تواصل'
         };
 
         const nodes = appState.queue.map((q) => {
@@ -1765,6 +1809,96 @@
           return;
         }
         box.replaceChildren(...filtered.map((r) => buildCompanyCard(r, 'all')));
+      }
+
+      function renderOutreachTab() {
+        const f = appState.activeOutreachFilter;
+        const list = (appState.effectiveOutreach || []).filter((c) => c.status === f);
+        document.getElementById('count-outreach-shown').textContent = String(list.length);
+        const box = document.getElementById('list-outreach');
+        if (!list.length) {
+          const emptyMsg = f === 'pending'
+            ? 'لا توجد جهات تواصل بانتظار الإرسال حالياً.'
+            : (f === 'sent' ? 'لم تُسجَّل رسائل مرسلة بعد.' : 'لا توجد جهات مستبعدة.');
+          box.replaceChildren(el('div', { className: 'empty-state', textContent: emptyMsg }));
+          return;
+        }
+
+        const cards = list.map((c) => {
+          const kindLabel = c.kind === 'hiring_manager' ? 'مدير قسم' : 'توظيف / HR';
+          const badgeClass = c.kind === 'hiring_manager' ? 'badge badge-purple' : 'badge badge-blue';
+          const statusNote = c.queued ? ' (قيد المزامنة)' : '';
+          const card = el('article', { className: 'card' });
+          card.appendChild(el('div', { className: 'card-head' }, [
+            el('h4', { className: 'card-title', textContent: `${c.name} — ${c.company}` }),
+            el('span', { className: 'row-tag', textContent: `#${c.id} • ${(c.lang || 'en').toUpperCase()}${statusNote}` })
+          ]));
+          card.appendChild(el('div', { style: 'margin-block-end:0.35rem;display:flex;gap:0.4rem;flex-wrap:wrap;align-items:center;' }, [
+            el('span', { className: badgeClass, textContent: kindLabel }),
+            el('span', { className: 'meta-line', textContent: c.role || '' })
+          ]));
+          card.appendChild(el('div', { className: 'outreach-msg', dir: 'auto', textContent: c.message || '' }));
+
+          const btns = el('div', { className: 'btn-row' });
+          const copyMsgBtn = el('button', { type: 'button', className: 'btn btn-primary', textContent: '📋 نسخ الرسالة' });
+          copyMsgBtn.addEventListener('click', () => copyText(c.message || '', 'رسالة LinkedIn'));
+          btns.appendChild(copyMsgBtn);
+
+          const safeProfileUrl = sanitizeSafeUrl(c.url);
+          if (safeProfileUrl) {
+            btns.appendChild(el('a', {
+              className: 'btn',
+              href: safeProfileUrl,
+              target: '_blank',
+              rel: 'noopener noreferrer',
+              textContent: '🔗 فتح البروفايل'
+            }));
+          }
+
+          if (c.status === 'pending') {
+            const sentBtn = el('button', { type: 'button', className: 'btn btn-success', textContent: '✅ تم الإرسال' });
+            sentBtn.addEventListener('click', async () => {
+              sentBtn.disabled = true;
+              try {
+                await enqueueMobileAction({
+                  action: 'outreach_mark_sent',
+                  outreach_id: c.id,
+                  url: c.url,
+                  company: `${c.name} (${c.company})`
+                });
+                showToast(`✅ تم تسجيل إرسال رسالة ${c.name}`);
+              } catch (err) {
+                showToast(`❌ خطأ: ${err.message}`);
+              } finally {
+                sentBtn.disabled = false;
+              }
+            });
+            btns.appendChild(sentBtn);
+
+            const exclBtn = el('button', { type: 'button', className: 'btn btn-danger', textContent: '🚫 استبعاد' });
+            exclBtn.addEventListener('click', async () => {
+              exclBtn.disabled = true;
+              try {
+                await enqueueMobileAction({
+                  action: 'outreach_exclude',
+                  outreach_id: c.id,
+                  url: c.url,
+                  company: `${c.name} (${c.company})`
+                });
+                showToast(`🚫 تم استبعاد ${c.name}`);
+              } catch (err) {
+                showToast(`❌ خطأ: ${err.message}`);
+              } finally {
+                exclBtn.disabled = false;
+              }
+            });
+            btns.appendChild(exclBtn);
+          }
+
+          card.appendChild(btns);
+          return card;
+        });
+        box.replaceChildren(...cards);
       }
 
       function renderInboxTab() {
@@ -1904,6 +2038,7 @@
         renderQuickCopy();
         renderActionCenter();
         renderCompaniesTab();
+        renderOutreachTab();
         renderInboxTab();
         renderVaultTab();
         populateSmartLetterDropdown();
@@ -1932,6 +2067,16 @@
             b.setAttribute('aria-pressed', b === btn ? 'true' : 'false');
           });
           renderCompaniesTab();
+        });
+      });
+
+      document.querySelectorAll('#outreach-filters .pill-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          appState.activeOutreachFilter = btn.dataset.outreachFilter;
+          document.querySelectorAll('#outreach-filters .pill-btn').forEach((b) => {
+            b.setAttribute('aria-pressed', b === btn ? 'true' : 'false');
+          });
+          renderOutreachTab();
         });
       });
 
