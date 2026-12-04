@@ -1495,6 +1495,14 @@
         if (r.has_letter && r.category === 'needs_letter') {
           badgeRow.appendChild(el('span', { className: 'badge badge-green', textContent: `📄 الخطاب مرفوع (${r.expected_letter})` }));
         }
+        if (r.category === 'interview' || r.category === 'submitted_or_review') {
+          const cvVer = r.cv_ecba_version || ((r.date && String(r.date).slice(0, 10) >= '2026-12-04') ? 'new' : 'old');
+          if (cvVer === 'old') {
+            badgeRow.appendChild(el('span', { className: 'badge badge-yellow', textContent: '⚠️ CV قديم (وضّح ECBA بالمقابلة)' }));
+          } else {
+            badgeRow.appendChild(el('span', { className: 'badge badge-green', textContent: '✅ CV محدث (ECBA Candidate)' }));
+          }
+        }
         card.appendChild(badgeRow);
 
         if (r.date && r.date !== '-') {
