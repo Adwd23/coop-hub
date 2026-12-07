@@ -1543,16 +1543,17 @@
         }
         const prepHtml = appState.rawState && appState.rawState.prep_guides && appState.rawState.prep_guides[String(r.row)];
         if (prepHtml) {
-          btns.appendChild(el('button', {
+          const prepBtn = el('button', {
             type: 'button',
             className: 'btn btn-primary',
-            textContent: '📖 تحضير المقابلة',
-            onclick: () => {
-              document.getElementById('prep-dialog-title').textContent = `📖 تحضير: ${r.company}`;
-              document.getElementById('prep-dialog-body').innerHTML = prepHtml;
-              document.getElementById('prep-dialog').showModal();
-            }
-          }));
+            textContent: '📖 تحضير المقابلة'
+          });
+          prepBtn.addEventListener('click', () => {
+            document.getElementById('prep-dialog-title').textContent = `📖 تحضير: ${r.company}`;
+            document.getElementById('prep-dialog-body').innerHTML = prepHtml;
+            document.getElementById('prep-dialog').showModal();
+          });
+          btns.appendChild(prepBtn);
         }
         if (candidateUrl) {
           btns.appendChild(el('a', {
