@@ -920,6 +920,14 @@
     <div id="toast" class="toast" hidden></div>
   </div>
 
+  <dialog id="prep-dialog" aria-labelledby="prep-dialog-title" style="max-width:720px;width:95vw;max-height:85vh;overflow-y:auto;">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;margin-bottom:0.75rem;">
+      <h2 id="prep-dialog-title" style="margin:0;font-size:1.1rem;">📖 دليل تحضير المقابلة</h2>
+      <button type="button" class="btn" onclick="document.getElementById('prep-dialog').close()">✕ إغلاق</button>
+    </div>
+    <div id="prep-dialog-body" style="font-size:0.93rem;line-height:1.6;"></div>
+  </dialog>
+
   <dialog id="auth-dialog" aria-labelledby="auth-dialog-title">
     <h2 id="auth-dialog-title" style="margin-block-start: 0;">🔐 ربط الحساب الخاص</h2>
     <p class="hint-text">
@@ -1531,6 +1539,19 @@
             target: '_blank',
             rel: 'noopener noreferrer',
             textContent: '🎯 فتح رابط المقابلة / التقييم'
+          }));
+        }
+        const prepHtml = appState.rawState && appState.rawState.prep_guides && appState.rawState.prep_guides[String(r.row)];
+        if (prepHtml) {
+          btns.appendChild(el('button', {
+            type: 'button',
+            className: 'btn btn-primary',
+            textContent: '📖 تحضير المقابلة',
+            onclick: () => {
+              document.getElementById('prep-dialog-title').textContent = `📖 تحضير: ${r.company}`;
+              document.getElementById('prep-dialog-body').innerHTML = prepHtml;
+              document.getElementById('prep-dialog').showModal();
+            }
           }));
         }
         if (candidateUrl) {
