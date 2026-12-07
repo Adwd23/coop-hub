@@ -1549,15 +1549,17 @@
             textContent: '📖 تحضير المقابلة'
           });
           prepBtn.addEventListener('click', () => {
-            const win = window.open('', '_blank');
-            if (win) {
-              win.document.open();
-              win.document.write(prepHtml);
-              win.document.close();
-            } else {
-              document.getElementById('prep-dialog-title').textContent = `📖 تحضير: ${r.company}`;
-              document.getElementById('prep-dialog-body').innerHTML = prepHtml;
-              document.getElementById('prep-dialog').showModal();
+            const blob = new Blob([prepHtml], { type: 'text/html;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const win = window.open(url, '_blank');
+            if (!win) {
+              const a = document.createElement('a');
+              a.href = url;
+              a.target = '_blank';
+              a.rel = 'noopener';
+              document.body.appendChild(a);
+              a.click();
+              a.remove();
             }
           });
           btns.appendChild(prepBtn);
