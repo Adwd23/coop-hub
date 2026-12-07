@@ -1549,9 +1549,16 @@
             textContent: '📖 تحضير المقابلة'
           });
           prepBtn.addEventListener('click', () => {
-            document.getElementById('prep-dialog-title').textContent = `📖 تحضير: ${r.company}`;
-            document.getElementById('prep-dialog-body').innerHTML = prepHtml;
-            document.getElementById('prep-dialog').showModal();
+            const win = window.open('', '_blank');
+            if (win) {
+              win.document.open();
+              win.document.write(prepHtml);
+              win.document.close();
+            } else {
+              document.getElementById('prep-dialog-title').textContent = `📖 تحضير: ${r.company}`;
+              document.getElementById('prep-dialog-body').innerHTML = prepHtml;
+              document.getElementById('prep-dialog').showModal();
+            }
           });
           btns.appendChild(prepBtn);
         }
