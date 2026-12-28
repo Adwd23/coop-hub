@@ -881,13 +881,14 @@
 
     <!-- Tab 5: LinkedIn Outreach -->
     <section id="view-outreach" class="view-panel" aria-labelledby="heading-outreach" hidden>
-      <h2 id="heading-outreach" class="section-title">💼 تواصل LinkedIn — مديرو الأقسام والتوظيف (<span id="count-outreach-shown">0</span>)</h2>
+      <h2 id="heading-outreach" class="section-title">💼 تواصل LinkedIn — مديرو الأقسام (<span id="count-outreach-shown">0</span>)</h2>
       <p class="hint-text" style="margin-block-start: 0;">
-        انسخ الرسالة وافتح البروفايل للإرسال اليدوي بأمان، ثم اضغط تم الإرسال أو استبعاد إذا لم تناسبك.
+        اضغط «نسخ + فتح البروفايل» لإرسال Connect أو الرسالة يدوياً، ثم اختر «أرسلت Connect» (لا يُحسب ضمن حد الانتظار) أو «تم إرسال الرسالة».
       </p>
       <div class="filters-row" id="outreach-filters" role="group" aria-label="تصفية جهات التواصل">
         <button type="button" class="pill-btn" data-outreach-filter="pending" aria-pressed="true">بانتظار الإرسال</button>
-        <button type="button" class="pill-btn" data-outreach-filter="sent" aria-pressed="false">تم الإرسال</button>
+        <button type="button" class="pill-btn" data-outreach-filter="connect_sent" aria-pressed="false">⏳ بانتظار القبول</button>
+        <button type="button" class="pill-btn" data-outreach-filter="sent" aria-pressed="false">تم إرسال الرسالة</button>
         <button type="button" class="pill-btn" data-outreach-filter="excluded" aria-pressed="false">مستبعد</button>
       </div>
       <div id="list-outreach" class="cards-grid"></div>
@@ -1396,10 +1397,15 @@
         const baseOutreach = (appState.rawState?.outreach || []).map((c) => ({ ...c, queued: false }));
         const outreachMap = new Map(baseOutreach.map((c) => [String(c.id), c]));
         for (const q of appState.queue) {
-          if (q.action === 'outreach_mark_sent' || q.action === 'outreach_exclude') {
+          if (q.action === 'outreach_mark_sent' || q.action === 'outreach_mark_connect_sent' || q.action === 'outreach_exclude') {
             const target = outreachMap.get(String(q.outreach_id));
             if (target) {
-              target.status = q.action === 'outreach_mark_sent' ? 'sent' : 'excluded';
+              target.status = q.action === 'outreach_mark_sent'
+                ? 'sent'
+                : (q.action === 'outreach_mark_connect_sent' ? 'connect_sent' : 'excluded');
+              if (q.action === 'outreach_mark_connect_sent' && !target.connect_sent_at) {
+                target.connect_sent_at = new Date().toISOString().slice(0, 10);
+              }
               target.queued = true;
             }
           }
@@ -1744,6 +1750,7 @@
           mark_interview_done: '✅ إكمال التقييم / المقابلة',
           approve_general_letter: '✅ سماح بخطاب لمن يهمه الأمر',
           add_company: '➕ إضافة شركة',
+          outreach_mark_connect_sent: '⏳ أُرسل Connect (بانتظار القبول)',
           outreach_mark_sent: '✅ تم إرسال رسالة LinkedIn',
           outreach_exclude: '🚫 استبعاد جهة تواصل'
         };
@@ -1858,7 +1865,9 @@
         if (!list.length) {
           const emptyMsg = f === 'pending'
             ? 'لا توجد جهات تواصل بانتظار الإرسال حالياً.'
-            : (f === 'sent' ? 'لم تُسجَّل رسائل مرسلة بعد.' : 'لا توجد جهات مستبعدة.');
+            : (f === 'connect_sent'
+              ? 'لا توجد طلبات Connect بانتظار القبول حالياً.'
+              : (f === 'sent' ? 'لم تُسجَّل رسائل مرسلة بعد.' : 'لا توجد جهات مستبعدة.'));
           box.replaceChildren(el('div', { className: 'empty-state', textContent: emptyMsg }));
           return;
         }
@@ -1872,30 +1881,62 @@
             el('h4', { className: 'card-title', textContent: `${c.name} — ${c.company}` }),
             el('span', { className: 'row-tag', textContent: `#${c.id} • ${(c.lang || 'en').toUpperCase()}${statusNote}` })
           ]));
-          card.appendChild(el('div', { style: 'margin-block-end:0.35rem;display:flex;gap:0.4rem;flex-wrap:wrap;align-items:center;' }, [
+          const metaChildren = [
             el('span', { className: badgeClass, textContent: kindLabel }),
             el('span', { className: 'meta-line', textContent: c.role || '' })
-          ]));
+          ];
+          if (c.status === 'connect_sent' && c.connect_sent_at) {
+            metaChildren.push(el('span', {
+              className: 'badge badge-yellow',
+              textContent: `⏳ Connect: ${String(c.connect_sent_at).slice(0, 10)}`
+            }));
+          }
+          card.appendChild(el('div', { style: 'margin-block-end:0.35rem;display:flex;gap:0.4rem;flex-wrap:wrap;align-items:center;' }, metaChildren));
           card.appendChild(el('div', { className: 'outreach-msg', dir: 'auto', textContent: c.message || '' }));
 
           const btns = el('div', { className: 'btn-row' });
-          const copyMsgBtn = el('button', { type: 'button', className: 'btn btn-primary', textContent: '📋 نسخ الرسالة' });
+          const safeProfileUrl = sanitizeSafeUrl(c.url);
+          if (safeProfileUrl) {
+            const copyAndOpenBtn = el('button', { type: 'button', className: 'btn btn-primary', textContent: '📋 نسخ + فتح البروفايل' });
+            copyAndOpenBtn.addEventListener('click', () => {
+              copyText(c.message || '', 'رسالة LinkedIn');
+              window.open(safeProfileUrl, '_blank', 'noopener,noreferrer');
+            });
+            btns.appendChild(copyAndOpenBtn);
+          }
+
+          const copyMsgBtn = el('button', { type: 'button', className: 'btn', textContent: '📋 نسخ فقط' });
           copyMsgBtn.addEventListener('click', () => copyText(c.message || '', 'رسالة LinkedIn'));
           btns.appendChild(copyMsgBtn);
 
-          const safeProfileUrl = sanitizeSafeUrl(c.url);
-          if (safeProfileUrl) {
-            btns.appendChild(el('a', {
+          if (c.status === 'pending') {
+            const connBtn = el('button', {
+              type: 'button',
               className: 'btn',
-              href: safeProfileUrl,
-              target: '_blank',
-              rel: 'noopener noreferrer',
-              textContent: '🔗 فتح البروفايل'
-            }));
+              style: 'border-color: rgba(245, 158, 11, 0.45); color: #fcd34d;',
+              textContent: '⏳ أرسلت Connect'
+            });
+            connBtn.addEventListener('click', async () => {
+              connBtn.disabled = true;
+              try {
+                await enqueueMobileAction({
+                  action: 'outreach_mark_connect_sent',
+                  outreach_id: c.id,
+                  url: c.url,
+                  company: `${c.name} (${c.company})`
+                });
+                showToast(`⏳ نُقل ${c.name} إلى بانتظار القبول`);
+              } catch (err) {
+                showToast(`❌ خطأ: ${err.message}`);
+              } finally {
+                connBtn.disabled = false;
+              }
+            });
+            btns.appendChild(connBtn);
           }
 
-          if (c.status === 'pending') {
-            const sentBtn = el('button', { type: 'button', className: 'btn btn-success', textContent: '✅ تم الإرسال' });
+          if (c.status === 'pending' || c.status === 'connect_sent') {
+            const sentBtn = el('button', { type: 'button', className: 'btn btn-success', textContent: '✅ تم إرسال الرسالة' });
             sentBtn.addEventListener('click', async () => {
               sentBtn.disabled = true;
               try {
