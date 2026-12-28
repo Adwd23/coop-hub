@@ -1897,12 +1897,17 @@
           const btns = el('div', { className: 'btn-row' });
           const safeProfileUrl = sanitizeSafeUrl(c.url);
           if (safeProfileUrl) {
-            const copyAndOpenBtn = el('button', { type: 'button', className: 'btn btn-primary', textContent: '📋 نسخ + فتح البروفايل' });
-            copyAndOpenBtn.addEventListener('click', () => {
-              copyText(c.message || '', 'رسالة LinkedIn');
-              window.open(safeProfileUrl, '_blank', 'noopener,noreferrer');
+            const copyAndOpenLink = el('a', {
+              className: 'btn btn-primary',
+              href: safeProfileUrl,
+              target: '_blank',
+              rel: 'noopener noreferrer',
+              textContent: '📋 نسخ + فتح البروفايل'
             });
-            btns.appendChild(copyAndOpenBtn);
+            copyAndOpenLink.addEventListener('click', () => {
+              copyText(c.message || '', 'رسالة LinkedIn');
+            });
+            btns.appendChild(copyAndOpenLink);
           }
 
           const copyMsgBtn = el('button', { type: 'button', className: 'btn', textContent: '📋 نسخ فقط' });
