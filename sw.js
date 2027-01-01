@@ -1,4 +1,4 @@
-const CACHE_NAME = 'coop-hub-v17';
+const CACHE_NAME = 'coop-hub-v18';
 const ASSETS = ['./', './index.html', './manifest.json', './icon.svg'];
 
 self.addEventListener('install', (event) => {

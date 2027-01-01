@@ -886,6 +886,7 @@
         اضغط «نسخ + فتح البروفايل» لإرسال Connect أو الرسالة يدوياً، ثم اختر «أرسلت Connect» (لا يُحسب ضمن حد الانتظار) أو «تم إرسال الرسالة».
       </p>
       <div class="filters-row" id="outreach-filters" role="group" aria-label="تصفية جهات التواصل">
+        <button type="button" class="pill-btn" data-outreach-filter="accepted" aria-pressed="false">🎉 قبلوا الإضافة (<span id="badge-outreach-accepted">0</span>)</button>
         <button type="button" class="pill-btn" data-outreach-filter="pending" aria-pressed="true">بانتظار الإرسال</button>
         <button type="button" class="pill-btn" data-outreach-filter="connect_sent" aria-pressed="false">⏳ بانتظار القبول</button>
         <button type="button" class="pill-btn" data-outreach-filter="sent" aria-pressed="false">تم إرسال الرسالة</button>
@@ -1859,15 +1860,22 @@
 
       function renderOutreachTab() {
         const f = appState.activeOutreachFilter;
-        const list = (appState.effectiveOutreach || []).filter((c) => c.status === f);
+        const allOutreach = appState.effectiveOutreach || [];
+        const acceptedCount = allOutreach.filter((c) => c.status === 'accepted').length;
+        const accBadge = document.getElementById('badge-outreach-accepted');
+        if (accBadge) accBadge.textContent = String(acceptedCount);
+
+        const list = allOutreach.filter((c) => c.status === f);
         document.getElementById('count-outreach-shown').textContent = String(list.length);
         const box = document.getElementById('list-outreach');
         if (!list.length) {
-          const emptyMsg = f === 'pending'
-            ? 'لا توجد جهات تواصل بانتظار الإرسال حالياً.'
-            : (f === 'connect_sent'
-              ? 'لا توجد طلبات Connect بانتظار القبول حالياً.'
-              : (f === 'sent' ? 'لم تُسجَّل رسائل مرسلة بعد.' : 'لا توجد جهات مستبعدة.'));
+          const emptyMsg = f === 'accepted'
+            ? 'لا توجد إضافات مقبولة بانتظار الرسالة حالياً.'
+            : (f === 'pending'
+              ? 'لا توجد جهات تواصل بانتظار الإرسال حالياً.'
+              : (f === 'connect_sent'
+                ? 'لا توجد طلبات Connect بانتظار القبول حالياً.'
+                : (f === 'sent' ? 'لم تُسجَّل رسائل مرسلة بعد.' : 'لا توجد جهات مستبعدة.')));
           box.replaceChildren(el('div', { className: 'empty-state', textContent: emptyMsg }));
           return;
         }
@@ -1885,7 +1893,13 @@
             el('span', { className: badgeClass, textContent: kindLabel }),
             el('span', { className: 'meta-line', textContent: c.role || '' })
           ];
-          if (c.status === 'connect_sent' && c.connect_sent_at) {
+          if (c.status === 'accepted') {
+            const accDate = c.accepted_at ? `: ${String(c.accepted_at).slice(0, 10)}` : '';
+            metaChildren.push(el('span', {
+              className: 'badge badge-green',
+              textContent: `🎉 قبل الإضافة${accDate}`
+            }));
+          } else if (c.status === 'connect_sent' && c.connect_sent_at) {
             metaChildren.push(el('span', {
               className: 'badge badge-yellow',
               textContent: `⏳ Connect: ${String(c.connect_sent_at).slice(0, 10)}`
@@ -1940,7 +1954,7 @@
             btns.appendChild(connBtn);
           }
 
-          if (c.status === 'pending' || c.status === 'connect_sent') {
+          if (c.status === 'pending' || c.status === 'connect_sent' || c.status === 'accepted') {
             const sentBtn = el('button', { type: 'button', className: 'btn btn-success', textContent: '✅ تم إرسال الرسالة' });
             sentBtn.addEventListener('click', async () => {
               sentBtn.disabled = true;
